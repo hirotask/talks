@@ -38,6 +38,9 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm -r run build
 
+      - name: Build talks index page
+        run: pnpm run build:index
+
       - name: Setup pages
         uses: actions/configure-pages@v5
 
