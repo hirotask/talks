@@ -14,6 +14,8 @@ interface Talk {
   date: string;
   title: string;
   event: string;
+  href: string;
+  pdf: boolean;
 }
 
 const escapeHtml = (s: string) =>
@@ -25,31 +27,53 @@ function frontmatterTitle(md: string): string | undefined {
   return line?.replace(/^(['"])(.*)\1$/, "$2");
 }
 
-const talks: Talk[] = [];
-for (const entry of await fs.readdir(root, { withFileTypes: true })) {
-  if (!entry.isDirectory() || !/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) continue;
-  const slides = join(root, entry.name, "src", "slides.md");
-  if (!existsSync(slides)) continue;
-
-  const title =
-    frontmatterTitle(await fs.readFile(slides, "utf8")) ?? entry.name;
-  const readme = join(root, entry.name, "README.md");
-  const event = existsSync(readme)
+const readHeading = async (readme: string) =>
+  existsSync(readme)
     ? ((await fs.readFile(readme, "utf8")).match(/^#\s+(.+)$/m)?.[1].trim() ??
       "")
     : "";
-  // README の見出しがタイトルと同じなら重複表示しない
-  const isDup = event.toLowerCase() === title.toLowerCase();
-  talks.push({ date: entry.name, title, event: isDup ? "" : event });
+
+const talks: Talk[] = [];
+for (const entry of await fs.readdir(root, { withFileTypes: true })) {
+  if (!entry.isDirectory() || !/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) continue;
+  const date = entry.name;
+  const slides = join(root, date, "src", "slides.md");
+  const pdf = join(root, date, "slides.pdf");
+  const heading = await readHeading(join(root, date, "README.md"));
+
+  if (existsSync(slides)) {
+    // Slidev のスライド: タイトルは frontmatter、イベント名は README の見出し
+    const title = frontmatterTitle(await fs.readFile(slides, "utf8")) ?? date;
+    // README の見出しがタイトルと同じなら重複表示しない
+    const isDup = heading.toLowerCase() === title.toLowerCase();
+    talks.push({
+      date,
+      title,
+      event: isDup ? "" : heading,
+      href: `/${date}/`,
+      pdf: false,
+    });
+  } else if (existsSync(pdf)) {
+    // Slidev 以前の資料: PDF をそのまま公開し、タイトルは README の見出し
+    await fs.mkdir(join(dist, date), { recursive: true });
+    await fs.copyFile(pdf, join(dist, date, "slides.pdf"));
+    talks.push({
+      date,
+      title: heading || date,
+      event: "",
+      href: `/${date}/slides.pdf`,
+      pdf: true,
+    });
+  }
 }
 talks.sort((a, b) => b.date.localeCompare(a.date));
 
 const items = talks
   .map(
     (t) => `      <li>
-        <a href="/${t.date}/">
+        <a href="${t.href}">
           <time datetime="${t.date}">${t.date.replaceAll("-", ".")}</time>
-          <span class="title">${escapeHtml(t.title)}</span>
+          <span class="title">${escapeHtml(t.title)}${t.pdf ? ' <span class="badge">PDF</span>' : ""}</span>
           ${t.event ? `<span class="event">${escapeHtml(t.event)}</span>` : ""}
         </a>
       </li>`,
@@ -78,6 +102,7 @@ const html = `<!doctype html>
     li a:hover { background: var(--hover); }
     time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; padding-top: .1rem; }
     .title { font-weight: 600; }
+    .badge { display: inline-block; margin-left: .4rem; padding: 0 .4rem; border: 1px solid var(--line); border-radius: .25rem; color: var(--muted); font-size: .7rem; font-weight: 500; vertical-align: .15em; }
     .event { grid-column: 2; color: var(--muted); font-size: .85rem; }
     @media (max-width: 30rem) { li a { grid-template-columns: 1fr; } .event { grid-column: 1; } }
   </style>

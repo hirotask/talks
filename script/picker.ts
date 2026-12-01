@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import process from "node:process";
 import { execa } from "execa";
@@ -9,6 +10,10 @@ async function startPicker(args: string[]) {
       .filter((dirent) => dirent.isDirectory())
       .map((dirent) => dirent.name)
       .filter((folder) => folder.match(/^\d{4}-/))
+      // PDF のみの資料（src/ が無いもの）は dev サーバーで開けないので除外
+      .filter((folder) =>
+        existsSync(new URL(`../${folder}/src/slides.md`, import.meta.url)),
+      )
       .sort((a, b) => -a.localeCompare(b))
       .map(async (folder) => {
         const md = await fs.readFile(
