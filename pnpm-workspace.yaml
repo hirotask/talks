@@ -2,7 +2,7 @@ packages:
   - '*/src'
 
 catalog:
-  eslint: ^10.2.1
+  eslint: ^10.16.0
   eslint-config-prettier: ^10.1.8
   execa: ^9.6.1
   find-up: ^8.0.0
@@ -12,7 +12,7 @@ catalog:
   slidev-theme-nord: ^0.0.6
   tinyexec: ^1.1.1
   tsx: ^4.21.0
-  typescript-eslint: ^8.59.0
+  typescript-eslint: ^8.74.0
   vue: ^3.5.46
 
 catalogMode: strict
